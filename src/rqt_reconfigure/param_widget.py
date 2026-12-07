@@ -29,8 +29,9 @@
 # Author: Isaac Saito
 
 import sys
+import time
 
-from python_qt_binding.QtCore import QMargins, Signal
+from python_qt_binding.QtCore import QMargins, QTimer, Signal
 from python_qt_binding.QtWidgets import (
     QHBoxLayout, QLabel, QSplitter, QVBoxLayout, QWidget
 )
@@ -44,6 +45,11 @@ from rqt_reconfigure.text_filter_widget import TextFilterWidget
 
 class ParamWidget(QWidget):
     _TITLE_PLUGIN = 'Parameter Reconfigure'
+
+    # At startup, the nodes are discovered after a while: look for them
+    # every period, until the timeout.
+    _DISCOVERY_PERIOD_MS = 500
+    _DISCOVERY_TIMEOUT_S = 5.0
 
     # To be connected to PluginContainerWidget
     sig_sysmsg = Signal(str)
@@ -132,11 +138,13 @@ class ParamWidget(QWidget):
         self.sig_selected.connect(self._nodesel_widget.node_selected)
 
         self._explicit_nodes_to_select = list(context.argv())
+        self._nodes_to_select = []
+        self._discovery_deadline = 0.0
+        self._discovery_timer = QTimer(self)
+        self._discovery_timer.timeout.connect(self._discover_nodes)
 
     def shutdown(self):
-        # TODO: Needs implemented. Trigger dynamic_reconfigure to unlatch
-        #       subscriber.
-        pass
+        self._discovery_timer.stop()
 
     def save_settings(self, plugin_settings, instance_settings):
         instance_settings.set_value('splitter', self._splitter.saveState())
@@ -155,20 +163,35 @@ class ParamWidget(QWidget):
 
         # Ignore previously open nodes if we were given an explicit list
         if self._explicit_nodes_to_select:
-            nodes_to_select = self._explicit_nodes_to_select
-            explicit = True
+            self._nodes_to_select = list(self._explicit_nodes_to_select)
         else:
-            nodes_to_select = instance_settings.value('selected_nodes') or []
-            explicit = False
+            selected_nodes = instance_settings.value('selected_nodes') or []
+            if isinstance(selected_nodes, str):  # A list of one element is read as a string
+                selected_nodes = [selected_nodes]
+            self._nodes_to_select = list(selected_nodes)
 
-        for rn in nodes_to_select:
+        self._discovery_deadline = time.monotonic() + self._DISCOVERY_TIMEOUT_S
+        self._discover_nodes()
+        self._discovery_timer.start(self._DISCOVERY_PERIOD_MS)
+
+    def _discover_nodes(self):
+        self._nodesel_widget.update_nodes()
+
+        for rn in list(self._nodes_to_select):
             if rn in self._nodesel_widget.get_nodeitems():
-                self.sig_selected.emit(rn, explicit)
-            elif explicit:
+                self.sig_selected.emit(rn, bool(self._explicit_nodes_to_select))
+                self._nodes_to_select.remove(rn)
+
+        if time.monotonic() < self._discovery_deadline:
+            return
+        self._discovery_timer.stop()
+        if self._explicit_nodes_to_select:
+            for rn in self._nodes_to_select:
                 logging.warning(
                     'Could not find a dynamic reconfigure client'
                     f" named '{str(rn)}'"
                 )
+        self._nodes_to_select = []
 
     def get_filter_text(self):
         return self.filter_lineedit.text()

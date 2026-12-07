@@ -9,7 +9,7 @@ It is an `rqt <https://docs.ros.org/en/rolling/p/rqt/>`_ plugin: it runs in its 
    $ sudo apt install ros-rolling-rqt-reconfigure
    $ ros2 run rqt_reconfigure rqt_reconfigure
 
-Press ``Refresh`` to list the nodes, and click a node to see its parameters:
+Click a node to see its parameters:
 
 .. image:: images/turtlesim.png
    :alt: rqt_reconfigure showing the parameters of turtlesim
@@ -32,7 +32,7 @@ Follow :doc:`tutorials` to change the color of turtlesim, and to write a node wi
 * ``rqt`` opens ``rqt``: add ``rqt_reconfigure`` from ``Plugins > Configuration > Dynamic Reconfigure``.
 
 The names of nodes can be given on the command line, like ``ros2 run rqt_reconfigure rqt_reconfigure /turtlesim``, to open them at startup.
-See :ref:`Known issues`: today these nodes are usually not found at startup.
+``rqt_reconfigure`` waits up to 5 seconds for them to be discovered, or prints ``Could not find a dynamic reconfigure client named '/turtlesim'``.
 
 2. How it works
 ---------------
@@ -56,7 +56,7 @@ The left side lists the nodes, as a tree of their namespaces: ``/robot1/camera``
 ``Expand all`` and ``Collapse all`` open and close all the namespaces.
 
 * ``Refresh`` adds the new nodes, and removes the nodes that are gone.
-  Nodes are not added on their own: press ``Refresh`` when a node starts.
+  The nodes discovered in the first 5 seconds are added on their own; after that, press ``Refresh`` when a node starts.
 * ``Filter key`` shows only the nodes whose full name matches it, as a regular expression: ``robot1``, ``^/robot1/``, ``camera$``.
 * Click a node to show its parameters on the right, and click it again to hide them.
   Several nodes can be shown at the same time, one below the other.
@@ -120,17 +120,13 @@ This is not the format of ``ros2 param dump``, nor of the ``--params-file`` of a
 -----------------
 
 When ``rqt_reconfigure`` closes, it saves the ``Filter key``, the expanded namespaces, the selected nodes and the size of the two sides.
-They are restored the next time, but see :ref:`Known issues`: only the ``Filter key`` and the size of the sides are restored today.
+They are restored the next time, as the nodes are discovered.
 
 .. _Known issues:
 
 7. Known issues
 ---------------
 
-* At startup, ``rqt_reconfigure`` lists the nodes before it has discovered them: the list is empty.
-  So the nodes given on the command line are not opened, with the warning ``Could not find a dynamic reconfigure client named '/turtlesim'``,
-  and the expanded namespaces and the selected nodes of the last session are lost.
-  Press ``Refresh``, and select the nodes.
 * Arrays of booleans can't be changed: ``[False, True]`` is refused, with a ``JSONDecodeError`` in the terminal.
 * ``Set to Empty String`` on an array fails with ``ValueError: Type '8' and value '[]' do not agree``.
 * ``Set to Maximum`` and ``Set to Minimum`` are offered for a ``double`` without a range, and fail with ``AttributeError: 'DoubleEditor' object has no attribute '_max'``.
