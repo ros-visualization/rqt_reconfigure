@@ -80,7 +80,7 @@ Each parameter has a row, with a control for its type:
 * Arrays: a text box with the array, like ``[1.0, 2.0, 3.0]`` or ``['a', 'b']``.
 
 A new value is sent when ``Enter`` is pressed, when the text box loses the focus, or when the slider is released.
-If the node refuses it, the old value comes back, and a warning is printed in the terminal, like:
+If the node refuses it, the old value comes back, and a warning is shown in the message area at the bottom of the window, and in the terminal, like:
 
 .. code-block:: console
 
@@ -137,5 +137,4 @@ They are restored the next time, but see :ref:`Known issues`: only the ``Filter 
 * Saving a node with an array of integers or doubles writes it as ``!!python/object/apply:array.array``.
   Loading this file fails, and none of its parameters are set.
 * Arrays of bytes can't be changed: ``[1, 2]`` fails with ``ValueError``.
-* Errors are printed in the terminal, not in the message area at the bottom of the window.
 * Read only strings and arrays look like normal text boxes: they are not grayed out, but they can't be changed.

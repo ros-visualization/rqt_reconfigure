@@ -32,9 +32,39 @@ from rclpy.logging import get_logger
 
 logger = get_logger(__package__)
 
+# Functions that also show the warnings and errors, like in the window of the plugin
+_message_handlers = []
+
+
+def add_message_handler(handler):
+    _message_handlers.append(handler)
+
+
+def remove_message_handler(handler):
+    if handler in _message_handlers:
+        _message_handlers.remove(handler)
+
+
+def _show(level, message):
+    for handler in list(_message_handlers):
+        handler(f'[{level}] {message}')
+
+
+def error(message, *args, **kwargs):
+    logger.error(str(message), *args, **kwargs)
+    _show('ERROR', message)
+
+
+def fatal(message, *args, **kwargs):
+    logger.fatal(str(message), *args, **kwargs)
+    _show('FATAL', message)
+
+
+def warning(message, *args, **kwargs):
+    logger.warning(str(message), *args, **kwargs)
+    _show('WARN', message)
+
+
 debug = logger.debug
-error = logger.error
-fatal = logger.fatal
 info = logger.info
-warn = logger.warning
-warning = logger.warning
+warn = warning
