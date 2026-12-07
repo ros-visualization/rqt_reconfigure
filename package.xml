@@ -14,7 +14,7 @@
   <!-- Some tests are ASL 2.0 -->
   <license>Apache-2.0</license>
 
-  <url type="website">http://wiki.ros.org/rqt_reconfigure</url>
+  <url type="website">https://docs.ros.org/en/rolling/p/rqt_reconfigure/</url>
   <url type="repository">https://github.com/ros-visualization/rqt_reconfigure</url>
   <url type="bugtracker">https://github.com/ros-visualization/rqt_reconfigure/issues</url>
 
@@ -43,5 +43,6 @@
     <architecture_independent/>
     <build_type>ament_python</build_type>
     <rqt_gui plugin="${prefix}/plugin.xml"/>
+    <rosdoc2>rosdoc2.yaml</rosdoc2>
   </export>
 </package>
