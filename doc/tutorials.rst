@@ -29,7 +29,7 @@ Click ``turtlesim``:
    :width: 700
 
 ``background_r``, ``background_g`` and ``background_b`` have a slider, because turtlesim gives them a range, from 0 to 255.
-``qos_overrides.*`` are read only: they can only be set when the node starts. Only ``depth`` is grayed out, but none of them can be changed.
+``qos_overrides.*`` are read only, and grayed out: they can only be set when the node starts.
 
 2. Change the background color
 ------------------------------
@@ -113,7 +113,7 @@ In ``rqt_reconfigure``, press ``Refresh``, click ``turtlesim`` to hide it, and c
 * ``rate`` and ``gain`` have a range: a slider, with the minimum and the maximum.
   Hover over their names to see their description.
 * ``offset`` has no range: only a text box.
-* ``model`` is read only: it can't be changed.
+* ``model`` is read only: it is grayed out.
 
 Move the slider of ``gain`` to about 1.5, or type ``1.5`` in its text box and press ``Enter``.
 The node prints the new value:
