@@ -235,7 +235,7 @@ class NodeSelectorWidget(QWidget):
         """
         # Getting the index where user just selected. Should be single.
         if not selected.indexes() and not deselected.indexes():
-            logging.error('Nothing selected? Not ideal to reach here')
+            logging.debug('Nothing selected? Not ideal to reach here')
             return
 
         index_current = None
@@ -268,7 +268,6 @@ class NodeSelectorWidget(QWidget):
                 err_msg = f'Connection to node={rosnode_name_selected} failed:\n{e}'
                 import traceback
                 traceback.print_exc()
-                self._signal_msg.emit(err_msg)
                 logging.error(err_msg)
 
         elif deselected.indexes():
@@ -276,7 +275,6 @@ class NodeSelectorWidget(QWidget):
                 self._selection_deselected(index_current,
                                            rosnode_name_selected)
             except Exception as e:
-                self._signal_msg.emit(e)
                 logging.error(e)
 
     def get_nodeitems(self):
