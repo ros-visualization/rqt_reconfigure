@@ -150,7 +150,7 @@ Stop ``params_demo.py`` with ``Ctrl+C``, and start it again: its parameters are 
 
 Click the second button at the top left of ``/params_demo``, and open ``params_demo.yaml``.
 The node prints the parameters that it accepted.
-``model`` and ``start_type_description_service`` are refused, because they are read only:
+``model`` and ``start_type_description_service`` are refused, because they are read only: ``rqt_reconfigure`` prints a warning for each one.
 
 .. code-block:: console
 
