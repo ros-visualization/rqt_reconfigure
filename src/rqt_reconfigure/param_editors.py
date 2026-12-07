@@ -29,8 +29,8 @@
 # Author: Isaac Saito, Ze'ev Klapow
 
 import array
+import ast
 from decimal import Decimal
-import json
 import math
 import os
 import sys
@@ -38,7 +38,7 @@ import sys
 from ament_index_python import get_resource
 
 from python_qt_binding import loadUi
-from python_qt_binding.QtCore import QEvent, QLocale, Signal
+from python_qt_binding.QtCore import QEvent, QLocale, Qt, Signal
 from python_qt_binding.QtGui import QDoubleValidator, QIntValidator
 from python_qt_binding.QtWidgets import QMenu, QWidget
 
@@ -182,7 +182,7 @@ class StringEditor(EditorWidget):
                              ).triggered.connect(self._set_to_empty)
 
         if self.descriptor.read_only:
-            self._paramval_lineedit.setReadOnly(True)
+            self._paramval_lineedit.setEnabled(False)
             self.cmenu.setEnabled(False)
 
     def update_local(self, value):
@@ -270,6 +270,7 @@ class IntegerEditor(EditorWidget):
 
         # Don't process wheel events when not focused
         self._slider_horizontal.installEventFilter(self)
+        self._paramval_lineEdit.installEventFilter(self)
 
     def _get_value_slider(self, value):
         return int(round((value) * self.scale))
@@ -280,6 +281,9 @@ class IntegerEditor(EditorWidget):
     def eventFilter(self, obj, event):
         if event.type() == QEvent.Type.Wheel and not obj.hasFocus():
             return True
+        if obj is self._paramval_lineEdit and _is_rejected_input(obj, event):
+            # The validator refuses the text, so it is never sent: show the value of the node
+            self._update_gui(self.parameter.value)
         return super().eventFilter(obj, event)
 
     def _clamp_int(self, value):
@@ -398,11 +402,12 @@ class DoubleEditor(EditorWidget):
         # Make the param server update selection
         self._update_signal.connect(self._update_gui)
 
-        # Add special menu items
-        self.cmenu.addAction(self.tr('Set to Maximum')
-                             ).triggered.connect(self._set_to_max)
-        self.cmenu.addAction(self.tr('Set to Minimum')
-                             ).triggered.connect(self._set_to_min)
+        # Add special menu items, only with a range
+        if len(self.descriptor.floating_point_range) > 0:
+            self.cmenu.addAction(self.tr('Set to Maximum')
+                                 ).triggered.connect(self._set_to_max)
+            self.cmenu.addAction(self.tr('Set to Minimum')
+                                 ).triggered.connect(self._set_to_min)
 
         if self.descriptor.read_only:
             self._paramval_lineEdit.setEnabled(False)
@@ -411,10 +416,14 @@ class DoubleEditor(EditorWidget):
 
         # Don't process wheel events when not focused
         self._slider_horizontal.installEventFilter(self)
+        self._paramval_lineEdit.installEventFilter(self)
 
     def eventFilter(self, obj, event):
         if event.type() == QEvent.Type.Wheel and not obj.hasFocus():
             return True
+        if obj is self._paramval_lineEdit and _is_rejected_input(obj, event):
+            # The validator refuses the text, so it is never sent: show the value of the node
+            self._update_gui(self.parameter.value)
         return super().eventFilter(obj, event)
 
     def _slider_moved(self):
@@ -497,11 +506,11 @@ class ArrayEditor(EditorWidget):
         self._update_signal.connect(self._update_gui)
 
         # Add special menu items
-        self.cmenu.addAction(self.tr('Set to Empty String')
+        self.cmenu.addAction(self.tr('Set to Empty Array')
                              ).triggered.connect(self._set_to_empty)
 
         if self.descriptor.read_only:
-            self._paramval_lineedit.setReadOnly(True)
+            self._paramval_lineedit.setEnabled(False)
             self.cmenu.setEnabled(False)
 
     def update_local(self, value):
@@ -517,30 +526,48 @@ class ArrayEditor(EditorWidget):
 
     def edit_finished(self):
         logging.debug(f'ArrayEditor edit_finished val={self._paramval_lineedit.text()}')
-        params_string = self._paramval_lineedit.text()
-        if self.parameter.from_parameter_msg:
-            params_string = params_string.replace("'", '"')
-        params_list = json.loads(params_string)
+        try:
+            self.update(self._parse(self._paramval_lineedit.text()))
+        except (SyntaxError, TypeError, ValueError) as e:
+            logging.warning(f'Invalid value for {self.parameter.name}: {e}')
+            self._update_gui(self._value_as_list())
 
+    def _value_as_list(self):
         if isinstance(self.parameter.value, array.array):
-            if self.parameter.value.typecode == 'q':
-                params_list = [int(val) for val in params_list]
-            else:
-                params_list = [float(val) for val in params_list]
-            self.update(array.array(self.parameter.value.typecode, params_list))
-        else:
-            if Parameter.Type.from_parameter_value(self.parameter.value) \
-                    == Parameter.Type.BOOL_ARRAY:
-                params_list = [bool(val) for val in params_list]
-            elif Parameter.Type.from_parameter_value(self.parameter.value) \
-                    == Parameter.Type.BYTE_ARRAY:
-                params_list = [bytes(val) for val in params_list]
-            else:
-                params_list = [str(val) for val in params_list]
-            self.update(params_list)
+            return self.parameter.value.tolist()
+        return list(self.parameter.value)
+
+    def _parse(self, text):
+        """Parse the text of the box, like [1, 2] or ['a'], into a value of the parameter type."""
+        values = ast.literal_eval(text)
+        if not isinstance(values, (list, tuple)):
+            raise ValueError(f"'{text}' is not an array")
+        type_ = self.parameter.type_
+        if type_ == Parameter.Type.BOOL_ARRAY:
+            if not all(isinstance(v, bool) for v in values):
+                raise ValueError('expected True or False')
+            return list(values)
+        if type_ == Parameter.Type.BYTE_ARRAY:
+            # Each byte is shown as b'\x01', and can be typed as a number too
+            return [bytes([v]) if isinstance(v, int) else bytes(v) for v in values]
+        if type_ == Parameter.Type.INTEGER_ARRAY:
+            return array.array('q', [int(v) for v in values])
+        if type_ == Parameter.Type.DOUBLE_ARRAY:
+            return array.array('d', [float(v) for v in values])
+        return [str(v) for v in values]
 
     def _set_to_empty(self):
-        self.update('[]')
+        self.update(self._parse('[]'))
+
+
+def _is_rejected_input(line_edit, event):
+    """Tell if the box loses the focus, or Enter is pressed, with a text its validator refuses."""
+    if line_edit.hasAcceptableInput():
+        return False
+    if event.type() == QEvent.Type.FocusOut:
+        return True
+    return (event.type() == QEvent.Type.KeyPress and
+            event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter))
 
 
 EDITOR_TYPES = {
