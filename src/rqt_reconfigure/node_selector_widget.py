@@ -88,6 +88,7 @@ class NodeSelectorWidget(QWidget):
         self._rootitem = self._item_model.invisibleRootItem()  # QStandardItem
 
         self._nodes_previous = None
+        self._expanded_to_restore = set()
 
         # Calling this method updates the list of the node.
         # Initially done only once.
@@ -465,6 +466,20 @@ class NodeSelectorWidget(QWidget):
         self._prune_nodetree_pernode()
         self._update_nodetree_pernode()
 
+    def update_nodes(self):
+        """Add the nodes discovered since the last call, and expand them as saved."""
+        self._update_nodetree_pernode()
+        self._restore_expanded()
+
+    def _restore_expanded(self):
+        if not self._expanded_to_restore:
+            return
+        for index in self._enumerate_indexes():
+            grn = RqtRosGraph.get_upper_grn(index, '')
+            if grn in self._expanded_to_restore:
+                self._node_selector_view.setExpanded(index, True)
+                self._expanded_to_restore.discard(grn)
+
     def set_filter(self, filter_):
         """
         Pass filter instance to the child proxymodel.
@@ -521,8 +536,9 @@ class NodeSelectorWidget(QWidget):
         instance_settings.set_value('expanded_nodes', expanded_nodes)
 
     def restore_settings(self, instance_settings):
-        expanded_nodes = instance_settings.value('expanded_nodes', [])
-        if expanded_nodes:
-            for index in self._enumerate_indexes():
-                if RqtRosGraph.get_upper_grn(index, '') in expanded_nodes:
-                    self._node_selector_view.setExpanded(index, True)
+        # The nodes may not be discovered yet: they are expanded by update_nodes
+        expanded_nodes = instance_settings.value('expanded_nodes', []) or []
+        if isinstance(expanded_nodes, str):  # A list of one element is read as a string
+            expanded_nodes = [expanded_nodes]
+        self._expanded_to_restore = set(expanded_nodes)
+        self._restore_expanded()

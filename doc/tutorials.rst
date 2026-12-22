@@ -21,7 +21,7 @@ Open a new terminal for each command that keeps running, and source ROS 2 in eac
 
    $ ros2 run rqt_reconfigure rqt_reconfigure
 
-Press ``Refresh``: ``turtlesim`` appears in the list, next to ``rqt_gui_py_node_<number>``, the node of ``rqt_reconfigure`` itself.
+``turtlesim`` appears in the list, next to ``rqt_gui_py_node_<number>``, the node of ``rqt_reconfigure`` itself.
 Click ``turtlesim``:
 
 .. image:: images/turtlesim.png
