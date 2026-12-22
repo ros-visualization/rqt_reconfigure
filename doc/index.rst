@@ -111,10 +111,14 @@ The file has one line for each parameter:
    rate: 10
 
 Loading a file sets all its parameters on the node, in one call.
-Parameters that the node refuses, like the read only ones, are skipped without a warning.
+Parameters that the node refuses, like the read only ones, are skipped, with a warning in the terminal:
 
-This is not the format of ``ros2 param dump``, nor of the ``--params-file`` of a node: those files start with the name of the node, and ``ros__parameters``.
-``rqt_reconfigure`` can't load them.
+.. code-block:: console
+
+   [WARN] [rqt_reconfigure]: Parameter model not loaded: Trying to set a read-only parameter: model.
+
+The files of ``ros2 param dump`` and of the ``--params-file`` of a node can be loaded too.
+Their parameters are under the name of the node and ``ros__parameters``: only the ones of this node, or of ``/**``, are loaded.
 
 6. Saved settings
 -----------------
@@ -134,8 +138,6 @@ They are restored the next time, but see :ref:`Known issues`: only the ``Filter 
 * Arrays of booleans can't be changed: ``[False, True]`` is refused, with a ``JSONDecodeError`` in the terminal.
 * ``Set to Empty String`` on an array fails with ``ValueError: Type '8' and value '[]' do not agree``.
 * ``Set to Maximum`` and ``Set to Minimum`` are offered for a ``double`` without a range, and fail with ``AttributeError: 'DoubleEditor' object has no attribute '_max'``.
-* Saving a node with an array of integers or doubles writes it as ``!!python/object/apply:array.array``.
-  Loading this file fails, and none of its parameters are set.
 * Arrays of bytes can't be changed: ``[1, 2]`` fails with ``ValueError``.
 * Errors are printed in the terminal, not in the message area at the bottom of the window.
 * Read only strings and arrays look like normal text boxes: they are not grayed out, but they can't be changed.

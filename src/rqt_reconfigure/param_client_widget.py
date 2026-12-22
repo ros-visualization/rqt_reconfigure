@@ -28,6 +28,8 @@
 #
 # Author: Gonzalo de Pedro
 
+import array
+
 from python_qt_binding.QtCore import QMargins, QSize, Qt, Signal
 from python_qt_binding.QtGui import QFont, QIcon
 from python_qt_binding.QtWidgets import (QFileDialog, QFormLayout,
@@ -198,7 +200,9 @@ class ParamClientWidget(QWidget):
                 parameters = self._param_client.get_parameters(
                     self._param_client.list_parameters()
                 )
-                yaml.dump({p.name: p.value for p in parameters}, f)
+                # array.array is not plain YAML: save the arrays as lists
+                yaml.dump({p.name: p.value.tolist() if isinstance(p.value, array.array)
+                           else p.value for p in parameters}, f)
             except Exception as e:
                 logging.warning(
                     "Parameter saving wasn't successful because: " + str(e)
@@ -206,19 +210,49 @@ class ParamClientWidget(QWidget):
 
     def load_param(self, filename):
         with open(filename, 'r') as f:
-            parameters = [
-                rclpy.parameter.Parameter(name=name, value=value)
-                for doc in yaml.safe_load_all(f.read())
-                for name, value in doc.items()
-            ]
+            values = {}
+            for doc in yaml.safe_load_all(f.read()):
+                values.update(self._parameters_in_yaml(doc or {}))
+        parameters = [
+            rclpy.parameter.Parameter(name=name, value=value)
+            for name, value in values.items()
+        ]
 
         try:
-            self._param_client.set_parameters(parameters)
+            response = self._param_client.set_parameters(parameters)
         except Exception as e:
             logging.warning(
                 "Parameter loading wasn't successful"
                 f' because: {e}'
             )
+            return
+        for parameter, result in zip(parameters, response.results):
+            if not result.successful:
+                logging.warning(
+                    f'Parameter {parameter.name} not loaded: {result.reason}')
+
+    def _parameters_in_yaml(self, doc):
+        """
+        Get the parameters of this node in a YAML document, as a flat dict.
+
+        Two formats are read: the one of save_param, `name: value`, and the
+        one of `ros2 param dump` and `--params-file`, with the parameters
+        under `<node name>: ros__parameters:`.
+        """
+        node_name = self._node_grn
+        sections = [
+            value['ros__parameters'] for key, value in doc.items()
+            if isinstance(value, dict) and 'ros__parameters' in value and
+            '/' + key.lstrip('/') in (node_name, '/**')
+        ]
+        if not sections and any(
+                isinstance(value, dict) and 'ros__parameters' in value
+                for value in doc.values()):
+            return {}  # Only the parameters of other nodes
+        flat = {}
+        for section in sections or [doc]:
+            flat.update(_flatten(section))
+        return flat
 
     def collect_paramnames(self, config):
         pass
@@ -291,3 +325,14 @@ class ParamClientWidget(QWidget):
             )
         except Exception as e:
             logging.warning('Failed to retrieve parameters from node: ' + str(e))
+
+
+def _flatten(values, prefix=''):
+    """Turn nested dicts, like {'a': {'b': 1}}, into {'a.b': 1}."""
+    flat = {}
+    for name, value in values.items():
+        if isinstance(value, dict):
+            flat.update(_flatten(value, f'{prefix}{name}.'))
+        else:
+            flat[f'{prefix}{name}'] = value
+    return flat
