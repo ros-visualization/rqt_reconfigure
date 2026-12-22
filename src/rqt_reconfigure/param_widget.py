@@ -133,10 +133,13 @@ class ParamWidget(QWidget):
 
         self._explicit_nodes_to_select = list(context.argv())
 
+        # Show the warnings and errors in the window, not only in the terminal.
+        # The signal is thread safe: some of them come from the executor thread.
+        self._message_handler = self.sig_sysmsg.emit
+        logging.add_message_handler(self._message_handler)
+
     def shutdown(self):
-        # TODO: Needs implemented. Trigger dynamic_reconfigure to unlatch
-        #       subscriber.
-        pass
+        logging.remove_message_handler(self._message_handler)
 
     def save_settings(self, plugin_settings, instance_settings):
         instance_settings.set_value('splitter', self._splitter.saveState())
