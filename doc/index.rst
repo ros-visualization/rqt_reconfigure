@@ -75,9 +75,10 @@ Each parameter has a row, with a control for its type:
 
 * ``bool``: a check box.
 * ``integer`` and ``double``: a text box, and a slider between the minimum and maximum, if the parameter has an ``integer_range`` or ``floating_point_range``.
-  A value out of the range is not sent: the text box keeps it, but the node keeps its old value.
+  A value out of the range is not sent: the text box goes back to the value of the node.
 * ``string``: a text box.
-* Arrays: a text box with the array, like ``[1.0, 2.0, 3.0]`` or ``['a', 'b']``.
+* Arrays: a text box with the array, in Python syntax, like ``[1.0, 2.0]``, ``['a', 'b']``, ``[True, False]``, or ``[1, 255]`` for bytes.
+  If the text is not a valid array, it goes back to the value of the node, with a warning in the terminal.
 
 A new value is sent when ``Enter`` is pressed, when the text box loses the focus, or when the slider is released.
 If the node refuses it, the old value comes back, and a warning is printed in the terminal, like:
@@ -88,10 +89,10 @@ If the node refuses it, the old value comes back, and a warning is printed in th
 
 More from the descriptor of the parameter:
 
-* Read only parameters can't be changed.
+* Read only parameters are grayed out.
 * The description is the tooltip of the row.
 * Right click the name of a parameter for more actions:
-  ``Set to Maximum`` and ``Set to Minimum`` for numbers with a range, and ``Set to Empty String`` for strings.
+  ``Set to Maximum`` and ``Set to Minimum`` for numbers with a range, ``Set to Empty String`` for strings, and ``Set to Empty Array`` for arrays.
 
 ``Filter param`` shows only the parameters whose name contains the text: ``rate`` shows ``rate`` and ``frame_rate``.
 
@@ -131,11 +132,6 @@ They are restored the next time, but see :ref:`Known issues`: only the ``Filter 
   So the nodes given on the command line are not opened, with the warning ``Could not find a dynamic reconfigure client named '/turtlesim'``,
   and the expanded namespaces and the selected nodes of the last session are lost.
   Press ``Refresh``, and select the nodes.
-* Arrays of booleans can't be changed: ``[False, True]`` is refused, with a ``JSONDecodeError`` in the terminal.
-* ``Set to Empty String`` on an array fails with ``ValueError: Type '8' and value '[]' do not agree``.
-* ``Set to Maximum`` and ``Set to Minimum`` are offered for a ``double`` without a range, and fail with ``AttributeError: 'DoubleEditor' object has no attribute '_max'``.
 * Saving a node with an array of integers or doubles writes it as ``!!python/object/apply:array.array``.
   Loading this file fails, and none of its parameters are set.
-* Arrays of bytes can't be changed: ``[1, 2]`` fails with ``ValueError``.
 * Errors are printed in the terminal, not in the message area at the bottom of the window.
-* Read only strings and arrays look like normal text boxes: they are not grayed out, but they can't be changed.
